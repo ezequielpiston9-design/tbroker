@@ -777,6 +777,22 @@ select option{background:var(--s2);}
     <div id="vol-breakdown"></div>
     <div style="font-size:0.6rem;color:var(--muted);margin-top:8px;">Suma el monto de las apuestas <b>jugadas y todavía pendientes</b> de las 3 casas y lo compara con el capital total (balance actual). Semáforo: <span style="color:var(--green);">menos de 10% tranquilo</span> · <span style="color:#facc15;">10% amarillo</span> · <span style="color:#f97316;">20% naranja</span> · <span style="color:var(--red);">30% o más rojo</span>. Sigue la moneda elegida arriba (Pesos / Dólares).</div>
   </div>
+  <div class="card" id="bal-daily-card" style="margin-bottom:14px;">
+    <div class="card-title">📈 Resumen diario (las 3 casas juntas)</div>
+    <div class="chip-row" style="margin-bottom:10px;" id="dailyRangeChips">
+      <div class="chip" id="dr-7" onclick="setDailyRange(7)">7 días</div>
+      <div class="chip selected" id="dr-30" onclick="setDailyRange(30)">30 días</div>
+      <div class="chip" id="dr-90" onclick="setDailyRange(90)">90 días</div>
+      <div class="chip" id="dr-0" onclick="setDailyRange(0)">Todo</div>
+    </div>
+    <div class="card-title" style="margin-bottom:6px;">Balance general</div>
+    <div class="chart-wrap"><canvas id="chartBalGeneral"></canvas></div>
+    <div class="card-title" style="margin:14px 0 6px;">% del bank movido por día</div>
+    <div class="chart-wrap"><canvas id="chartMovPct"></canvas></div>
+    <div class="card-title" style="margin:14px 0 6px;">Monto movido por día</div>
+    <div class="chart-wrap"><canvas id="chartMovMonto"></canvas></div>
+    <div style="font-size:0.6rem;color:var(--muted);margin-top:8px;"><b>Movido</b> = suma de lo apostado ese día en apuestas jugadas (ganadas, perdidas o pendientes). El <b>%</b> se calcula sobre el balance con el que arrancó el día. Barras: <span style="color:var(--green);">menos de 10%</span> · <span style="color:#facc15;">10%</span> · <span style="color:#f97316;">20%</span> · <span style="color:var(--red);">30% o más</span>. Sigue la moneda elegida en Balance Total.</div>
+  </div>
   <div style="margin-bottom:11px;"><span class="flbl">Casa:</span>
     <div style="display:flex;gap:8px;margin-top:5px;">
       <div class="casa-btn casa-1xbet sel" id="balc-1xbet" onclick="setBalCasa('1xbet')"><span class="casa-accent">1</span>xbet</div>
@@ -4394,6 +4410,84 @@ function renderBalanceTotal() {
   const rt = document.getElementById('balTot-rate');
   if (rt) rt.innerHTML = `Tipo de cambio usado: 1 US$ = $${data.exchangeRate} · <span style="color:var(--accent);cursor:pointer;text-decoration:underline;" onclick="switchTab('config')">cambiar en Configuración</span>. 1xbet y Supermatch están en pesos, bet365 en dólares. Incluye solo apuestas jugadas (plata real).`;
   renderVolumen();
+  renderDailyCharts();
+}
+
+// ---- Resumen diario: balance general, % del bank movido y monto movido por día ----
+let dailyRange = 30;
+function setDailyRange(n) { dailyRange = n; renderDailyCharts(); }
+function localDateStrFrom(d) {
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function computeDailyTotals() {
+  ensureBalanceData();
+  const target = balTotMoneda;
+  const delta = {}, moved = {};
+  let base = 0;
+  Object.keys(CASA_INFO).forEach(c => {
+    const mon = CASA_INFO[c].moneda;
+    base += convertMoneda((data.balanceAdj[c] && data.balanceAdj[c].inicial) || 0, mon, target);
+    data.tipsters.filter(t => !t.desactivado).forEach(t => t.bets.forEach(b => {
+      if ((b.casa||'1xbet') !== c || !b.played || !b.fecha) return;
+      moved[b.fecha] = (moved[b.fecha]||0) + convertMoneda(b.monto||0, mon, target);
+      if (b.result !== 'pending') delta[b.fecha] = (delta[b.fecha]||0) + convertMoneda(calcProfit(b), mon, target);
+    }));
+    data.balanceMovs.filter(m => m.casa === c && m.fecha).forEach(m => {
+      const d = m.tipo === 'retiro' ? -m.monto : m.monto;
+      delta[m.fecha] = (delta[m.fecha]||0) + convertMoneda(d, mon, target);
+    });
+  });
+  const keys = Object.keys(delta).concat(Object.keys(moved)).sort();
+  if (!keys.length) return { days:[], balance:[], moved:[], pct:[] };
+  // Todos los días corridos, desde el primer movimiento hasta hoy (los días sin actividad arrastran el balance)
+  const days = [];
+  const cur = new Date(keys[0] + 'T12:00:00'), end = new Date(localDateStr() + 'T12:00:00');
+  while (cur <= end) { days.push(localDateStrFrom(cur)); cur.setDate(cur.getDate() + 1); }
+  let running = base;
+  const balance = [], mv = [], pct = [];
+  days.forEach(d => {
+    const startOfDay = running;
+    running += (delta[d] || 0);
+    const m = moved[d] || 0;
+    balance.push(parseFloat(running.toFixed(2)));
+    mv.push(parseFloat(m.toFixed(2)));
+    pct.push(startOfDay > 0 ? parseFloat((m / startOfDay * 100).toFixed(2)) : 0);
+  });
+  return { days, balance, moved: mv, pct };
+}
+function renderDailyCharts() {
+  if (!document.getElementById('chartBalGeneral') || typeof Chart === 'undefined') return;
+  const all = computeDailyTotals();
+  const n = dailyRange > 0 ? Math.min(dailyRange, all.days.length) : all.days.length;
+  const from = all.days.length - n;
+  const days = all.days.slice(from), balance = all.balance.slice(from), moved = all.moved.slice(from), pct = all.pct.slice(from);
+  [7,30,90,0].forEach(r => { const e = document.getElementById('dr-' + r); if (e) e.classList.toggle('selected', dailyRange === r); });
+  const sym = balTotMoneda === 'USD' ? 'US$' : '$';
+  const labels = days.map(formatBalDate);
+  const tick = { color:'#6b7694', font:{size:9} };
+  const tooltip = { backgroundColor:'#131720', titleColor:'#e2e8f0', bodyColor:'#e2e8f0', borderColor:'#222736', borderWidth:1, padding:9, displayColors:false,
+    titleFont:{family:"'DM Mono',monospace",size:11,weight:'700'}, bodyFont:{family:"'DM Mono',monospace",size:11} };
+  const xScale = { ticks:{ ...tick, maxTicksLimit:7 }, grid:{display:false} };
+  const money = v => (v<0?'-':'') + sym + Math.abs(v).toFixed(2);
+  ['cBalGeneral','cMovPct','cMovMonto'].forEach(destroyChart);
+  const empty = !days.length;
+  const c1 = document.getElementById('chartBalGeneral').getContext('2d');
+  charts.cBalGeneral = new Chart(c1, { type:'line', data:{ labels, datasets:[{ label:'Balance general', data:balance,
+    borderColor:'#06b6d4', backgroundColor:'rgba(6,182,212,.08)', fill:true, tension:0.3, borderWidth:1.6, pointRadius: days.length > 45 ? 0 : 2.5, pointHoverRadius:5 }] },
+    options:{ responsive:true, maintainAspectRatio:false, scales:{ x:xScale,
+      y:{ ticks:{ ...tick, maxTicksLimit:5, callback:v => (v<0?'-':'') + sym + Math.abs(v) }, grid:{color:'rgba(255,255,255,.04)'} } },
+      plugins:{ legend:{display:false}, tooltip:{ ...tooltip, callbacks:{ label: ctx => 'Balance ' + money(ctx.parsed.y) } } } } });
+  const col = p => p >= 30 ? '#ef4444' : p >= 20 ? '#f97316' : p >= 10 ? '#facc15' : '#22c55e';
+  const c2 = document.getElementById('chartMovPct').getContext('2d');
+  charts.cMovPct = new Chart(c2, { type:'bar', data:{ labels, datasets:[{ label:'% del bank movido', data:pct, backgroundColor:pct.map(col), borderRadius:3 }] },
+    options:{ responsive:true, maintainAspectRatio:false, scales:{ x:xScale,
+      y:{ beginAtZero:true, suggestedMax:35, ticks:{ ...tick, maxTicksLimit:5, callback:v => v + '%' }, grid:{color:'rgba(255,255,255,.04)'} } },
+      plugins:{ legend:{display:false}, tooltip:{ ...tooltip, callbacks:{ label: ctx => ctx.parsed.y.toFixed(1) + '% del bank' } } } } });
+  const c3 = document.getElementById('chartMovMonto').getContext('2d');
+  charts.cMovMonto = new Chart(c3, { type:'bar', data:{ labels, datasets:[{ label:'Monto movido', data:moved, backgroundColor:'rgba(108,99,255,.75)', borderRadius:3 }] },
+    options:{ responsive:true, maintainAspectRatio:false, scales:{ x:xScale,
+      y:{ beginAtZero:true, ticks:{ ...tick, maxTicksLimit:5, callback:v => sym + v }, grid:{color:'rgba(255,255,255,.04)'} } },
+      plugins:{ legend:{display:false}, tooltip:{ ...tooltip, callbacks:{ label: ctx => 'Movido ' + money(ctx.parsed.y) } } } } });
 }
 
 // ---- Volumen: plata en juego (apuestas activas) vs. capital total ----
@@ -5074,6 +5168,7 @@ window.setBalanceView=setBalanceView;
 window.setBalCasa=setBalCasa;
 window.setBalTotMoneda=setBalTotMoneda;
 window.toggleFavTipster=toggleFavTipster;
+window.setDailyRange=setDailyRange;
 window.openQuickBet=openQuickBet;
 window.closeQuickBet=closeQuickBet;
 window.saveQuickBet=saveQuickBet;
