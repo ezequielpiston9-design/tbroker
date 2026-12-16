@@ -128,6 +128,10 @@ select option{background:var(--s2);}
 .bets-table td{padding:6px 7px;border-bottom:1px solid rgba(255,255,255,.03);white-space:nowrap;vertical-align:middle;}
 .bets-table tr:last-child td{border-bottom:none;}
 .bets-table tr.row-skipped td{opacity:.5;}
+.bets-table tr.row-vip td{border-top:1px solid #f5b50a;border-bottom:1px solid #f5b50a;background:rgba(245,181,10,.07);}
+.bets-table tr.row-vip td:first-child{border-left:2px solid #f5b50a;}
+.bets-table tr.row-vip td:last-child{border-right:2px solid #f5b50a;}
+.vip-box{border:1px solid #f5b50a;border-radius:10px;background:rgba(245,181,10,.06);padding:10px;margin-top:9px;}
 .badge{display:inline-block;padding:2px 5px;border-radius:4px;font-size:0.55rem;font-weight:700;}
 .badge-win{background:rgba(34,197,94,.15);color:var(--green);}
 .badge-loss{background:rgba(239,68,68,.15);color:var(--red);}
@@ -206,6 +210,8 @@ select option{background:var(--s2);}
 .casa-supermatch{background:linear-gradient(135deg,#6b0a14,#d21f3c);border:2px solid #ff5a6e;color:#fff;font-family:'Arial Black',Arial,sans-serif;font-weight:900;letter-spacing:-0.3px;}
 .casa-supermatch .casa-accent{color:#ffc2c9;}
 .casa-btn.casa-supermatch{font-size:.85rem;}
+.casa-stake{background:linear-gradient(135deg,#0f212e,#1a3446);border:2px solid #00e701;color:#fff;font-family:'Arial Black',Arial,sans-serif;font-weight:900;letter-spacing:.5px;}
+.casa-stake .casa-accent{color:#00e701;}
 .casa-btn{flex:1;padding:11px 8px;border-radius:9px;cursor:pointer;text-align:center;font-size:0.95rem;transition:all .18s;opacity:.55;}
 .casa-btn.sel{opacity:1;box-shadow:0 2px 10px rgba(0,0,0,.35);transform:scale(1.02);}
 ::-webkit-scrollbar{width:4px;height:4px;}
@@ -456,6 +462,7 @@ select option{background:var(--s2);}
         <div class="casa-btn casa-1xbet sel" id="curcasa-1xbet" onclick="setCurCasa('1xbet')"><span class="casa-accent">1</span>xbet</div>
         <div class="casa-btn casa-bet365" id="curcasa-bet365" onclick="setCurCasa('bet365')">bet<span class="casa-accent">365</span></div>
         <div class="casa-btn casa-supermatch" id="curcasa-supermatch" onclick="setCurCasa('supermatch')"><span class="casa-accent">Super</span>match</div>
+        <div class="casa-btn casa-stake" id="curcasa-stake" onclick="setCurCasa('stake')"><span class="casa-accent">S</span>take</div>
       </div>
     </div>
     <div class="fg" style="margin-bottom:9px;">
@@ -468,6 +475,15 @@ select option{background:var(--s2);}
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       <button class="auto-badge" id="sonadoraBadge" onclick="toggleSonadora()" style="font-size:0.72rem;padding:6px 13px;">🌙 Soñadora: OFF</button>
       <button class="auto-badge" id="retoModeBadge" onclick="toggleRetoMode()" style="font-size:0.72rem;padding:6px 13px;">🎯 Modo Reto: OFF</button>
+    </div>
+    <div class="vip-box" id="vipBox">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button class="auto-badge" id="vipBadge" onclick="toggleVip()" style="font-size:0.72rem;padding:6px 13px;">👑 Apuesta VIP: OFF</button>
+        <div id="vipCostoWrap" style="display:none;flex:1;min-width:150px;">
+          <input type="number" id="bCosto" step="0.01" min="0" placeholder="Costo del VIP (moneda de la casa)" inputmode="decimal">
+        </div>
+      </div>
+      <div style="font-size:0.58rem;color:var(--muted);margin-top:6px;">👑 VIP: se registra con borde dorado y el <b>costo</b> se resta de la ganancia de esa apuesta.</div>
     </div>
     <div style="font-size:0.58rem;color:var(--muted);margin-top:6px;">🌙 Soñadora: apuestas de cuota alta (referencia: 6, 10, 40, 900+). 🎯 Reto: apostá según el modo elegido hasta ganar o perder.</div>
 
@@ -669,6 +685,12 @@ select option{background:var(--s2);}
     <div class="card"><div class="card-title">Profit Acumulado</div><div class="chart-wrap"><canvas id="chartProfit"></canvas></div></div>
     <div class="card"><div class="card-title">Distribución Resultados</div><div class="chart-wrap"><canvas id="chartResults"></canvas></div></div>
   </div>
+  <div class="card" id="cardStakeAnalysis">
+    <div class="card-title">🎚️ Análisis directo por Stake</div>
+    <div id="stakeAnalysisTable"></div>
+    <div class="chart-wrap" style="margin-top:10px;"><canvas id="chartStakeProfit"></canvas></div>
+    <div style="font-size:0.6rem;color:var(--muted);margin-top:8px;">Récord = ganadas/perdidas (los void aparecen aparte). Profit en pesos (bet365 y Stake convertidos al tipo de cambio) y ya con el costo VIP descontado. Respeta los filtros de arriba.</div>
+  </div>
   <div class="card">
     <div class="card-title">Profit por Tipo <span style="font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0;">(combinaciones exactas de tipo, ej. "Ganador + Under" es una sola barra)</span></div>
     <div id="typesFilterChips" class="chip-row" style="margin-top:2px;"></div>
@@ -775,10 +797,10 @@ select option{background:var(--s2);}
       <div class="pbox"><div class="pbox-lbl">Apuestas activas</div><div class="pbox-val purple" id="vol-count">0</div></div>
     </div>
     <div id="vol-breakdown"></div>
-    <div style="font-size:0.6rem;color:var(--muted);margin-top:8px;">Suma el monto de las apuestas <b>jugadas y todavía pendientes</b> de las 3 casas y lo compara con el capital total (balance actual). Semáforo: <span style="color:var(--green);">menos de 10% tranquilo</span> · <span style="color:#facc15;">10% amarillo</span> · <span style="color:#f97316;">20% naranja</span> · <span style="color:var(--red);">30% o más rojo</span>. Sigue la moneda elegida arriba (Pesos / Dólares).</div>
+    <div style="font-size:0.6rem;color:var(--muted);margin-top:8px;">Suma el monto de las apuestas <b>jugadas y todavía pendientes</b> de todas las casas y lo compara con el capital total (balance actual). Semáforo: <span style="color:var(--green);">menos de 10% tranquilo</span> · <span style="color:#facc15;">10% amarillo</span> · <span style="color:#f97316;">20% naranja</span> · <span style="color:var(--red);">30% o más rojo</span>. Sigue la moneda elegida arriba (Pesos / Dólares).</div>
   </div>
   <div class="card" id="bal-daily-card" style="margin-bottom:14px;">
-    <div class="card-title">📈 Resumen diario (las 3 casas juntas)</div>
+    <div class="card-title">📈 Resumen diario (todas las casas juntas)</div>
     <div class="chip-row" style="margin-bottom:10px;" id="dailyRangeChips">
       <div class="chip" id="dr-7" onclick="setDailyRange(7)">7 días</div>
       <div class="chip selected" id="dr-30" onclick="setDailyRange(30)">30 días</div>
@@ -798,6 +820,7 @@ select option{background:var(--s2);}
       <div class="casa-btn casa-1xbet sel" id="balc-1xbet" onclick="setBalCasa('1xbet')"><span class="casa-accent">1</span>xbet</div>
       <div class="casa-btn casa-bet365" id="balc-bet365" onclick="setBalCasa('bet365')">bet<span class="casa-accent">365</span></div>
       <div class="casa-btn casa-supermatch" id="balc-supermatch" onclick="setBalCasa('supermatch')"><span class="casa-accent">Super</span>match</div>
+        <div class="casa-btn casa-stake" id="balc-stake" onclick="setBalCasa('stake')"><span class="casa-accent">S</span>take</div>
     </div>
   </div>
   <div style="margin-bottom:11px;"><span class="flbl">Ver:</span>
@@ -854,19 +877,23 @@ select option{background:var(--s2);}
     <div id="balanceRanking"></div>
   </div>
   <div class="card" id="bal-hist-card">
-    <div class="card-title">📜 Historial de Ingresos / Retiros / Ajustes</div>
+    <div class="card-title">📜 Historial de Ingresos / Retiros / Transferencias / Ajustes</div>
     <div class="form-grid" style="margin-bottom:9px;">
       <div class="fg"><label>Tipo</label>
         <div class="jugada-toggle">
           <button class="jt-btn played" id="movTipo-ingreso" onclick="setMovTipo('ingreso')">💵 Ingreso</button>
           <button class="jt-btn" id="movTipo-retiro" onclick="setMovTipo('retiro')">🏧 Retiro</button>
+          <button class="jt-btn" id="movTipo-transfer" onclick="setMovTipo('transfer')">🔄 Transferir</button>
           <button class="jt-btn" id="movTipo-ajuste" onclick="setMovTipo('ajuste')">🔧 Ajuste</button>
         </div>
       </div>
-      <div class="fg" id="movMontoWrap"><label>Monto</label><input type="number" id="movMonto" step="0.01" placeholder="0"></div>
+      <div class="fg" id="movMontoWrap"><label id="movMontoLbl">Monto</label><input type="number" id="movMonto" step="0.01" placeholder="0" oninput="refreshTransferUI()"></div>
+      <div class="fg" id="movDestinoWrap" style="display:none;"><label>Hacia la casa</label><select id="movDestino" onchange="refreshTransferUI(true)"></select></div>
+      <div class="fg" id="movMontoDestinoWrap" style="display:none;"><label id="movMontoDestinoLbl">Monto que llega</label><input type="number" id="movMontoDestino" step="0.01" placeholder="0" oninput="this.dataset.manual='1'"></div>
       <div class="fg"><label>Fecha</label><input type="date" id="movFecha"></div>
       <div class="fg"><label>Nota <span class="opt">(opcional)</span></label><input type="text" id="movNota" placeholder="Ej: transferencia banco"></div>
     </div>
+    <div id="movTransferHint" style="display:none;font-size:0.6rem;color:var(--muted);margin:-4px 0 9px;">🔄 Transferencia: mueve plata de la casa que estás mirando a otra en <b>un solo movimiento</b>. No cuenta como ingreso ni retiro, y el balance total no cambia. Si las casas tienen distinta moneda, el monto que llega se calcula con el tipo de cambio, pero podés corregirlo (por comisiones, por ejemplo).</div>
     <div id="movAjusteHint" style="display:none;font-size:0.6rem;color:var(--muted);margin:-4px 0 9px;">🔧 Ajuste: usalo para devoluciones, correcciones u otros cambios de balance que no son ni un depósito ni un retiro típico. Podés poner el monto en negativo si el ajuste resta.</div>
     <button class="btn btn-primary" onclick="addBalanceMov()">➕ Agregar Movimiento</button>
     <div class="section-divider">Historial (más nuevo primero)</div>
@@ -940,6 +967,14 @@ select option{background:var(--s2);}
     </div>
     <div style="font-size:0.68rem;color:var(--muted);margin-top:11px;">Próximamente: más ajustes generales de la app van a vivir acá.</div>
   </div>
+  <div class="card" style="margin-top:11px;border-color:rgba(239,68,68,.45);">
+    <div class="card-title" style="color:var(--red);">🗑 Borrar registros</div>
+    <div style="font-size:0.74rem;color:var(--text);line-height:1.6;">
+      Borra <b>todas las apuestas, retos, movimientos de balance, balances iniciales, notas y grupos</b>. Los tipsters se quedan con su nombre y su configuración (bankroll, casa por defecto, favoritos). También quedan el tipo de cambio y el Stake Default.
+    </div>
+    <div style="font-size:0.62rem;color:var(--muted);margin:8px 0 11px;">Te va a pedir confirmación dos veces. Se borra también de la nube, así que desaparece en todos tus dispositivos. Antes de borrar se guarda una copia de seguridad en este navegador.</div>
+    <button class="btn" style="background:rgba(239,68,68,.15);border:1px solid var(--red);color:var(--red);" onclick="borrarRegistros()">🗑 Borrar registros</button>
+  </div>
 </div>
 
 
@@ -1004,6 +1039,7 @@ select option{background:var(--s2);}
       <div class="casa-btn casa-1xbet" id="ecasa-1xbet" onclick="setEditCasa('1xbet')"><span class="casa-accent">1</span>xbet</div>
       <div class="casa-btn casa-bet365" id="ecasa-bet365" onclick="setEditCasa('bet365')">bet<span class="casa-accent">365</span></div>
       <div class="casa-btn casa-supermatch" id="ecasa-supermatch" onclick="setEditCasa('supermatch')"><span class="casa-accent">Super</span>match</div>
+        <div class="casa-btn casa-stake" id="ecasa-stake" onclick="setEditCasa('stake')"><span class="casa-accent">S</span>take</div>
     </div>
     <input type="hidden" id="eCasa" value="1xbet">
     <div class="fg" style="margin-bottom:9px;">
@@ -1056,6 +1092,14 @@ select option{background:var(--s2);}
     </div>
     <div style="margin-bottom:11px;">
       <button class="auto-badge" id="eSonadoraBadge" onclick="toggleEditSonadora()" style="font-size:0.72rem;padding:6px 13px;">🌙 Soñadora: OFF</button>
+    </div>
+    <div class="vip-box" style="margin:0 0 11px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button class="auto-badge" id="eVipBadge" onclick="toggleEditVip()" style="font-size:0.72rem;padding:6px 13px;">👑 Apuesta VIP: OFF</button>
+        <div id="eVipCostoWrap" style="display:none;flex:1;min-width:150px;">
+          <input type="number" id="eCosto" step="0.01" min="0" placeholder="Costo del VIP" inputmode="decimal">
+        </div>
+      </div>
     </div>
     <div class="jugada-section" style="margin-bottom:11px;">
       <div class="slabel">¿La jugaste?</div>
@@ -1112,7 +1156,7 @@ select option{background:var(--s2);}
         <div class="fg"><label>Stake (u)</label><input type="number" id="etDefaultStake" min="0.5" step="0.5" placeholder="ej: 1"></div>
         <div class="fg"><label>Monto equivalente ($)</label><input type="number" id="etDefaultMonto" min="1" step="1" placeholder="ej: 100"></div>
       </div>
-      <div style="font-size:0.62rem;color:var(--muted2);font-weight:700;margin-bottom:5px;">bet365 (US$)</div>
+      <div style="font-size:0.62rem;color:var(--muted2);font-weight:700;margin-bottom:5px;">bet365 / Stake (US$)</div>
       <div class="form-grid">
         <div class="fg"><label>Stake (u)</label><input type="number" id="etDefaultStakeUsd" min="0.5" step="0.5" placeholder="ej: 1"></div>
         <div class="fg"><label>Monto equivalente (US$)</label><input type="number" id="etDefaultMontoUsd" min="0.5" step="0.5" placeholder="ej: 2.5"></div>
@@ -1184,6 +1228,7 @@ select option{background:var(--s2);}
         <div class="casa-btn casa-1xbet" id="etCasa-1xbet" onclick="setETCasaDefault('1xbet')"><span class="casa-accent">1</span>xbet</div>
         <div class="casa-btn casa-bet365" id="etCasa-bet365" onclick="setETCasaDefault('bet365')">bet<span class="casa-accent">365</span></div>
         <div class="casa-btn casa-supermatch" id="etCasa-supermatch" onclick="setETCasaDefault('supermatch')"><span class="casa-accent">Super</span>match</div>
+        <div class="casa-btn casa-stake" id="etCasa-stake" onclick="setETCasaDefault('stake')"><span class="casa-accent">S</span>take</div>
       </div>
       <div style="font-size:0.6rem;color:var(--muted);margin-top:6px;">"Automático" preselecciona la casa con más apuestas jugadas de este tipster. Elegí una fija si querés forzarla siempre.</div>
       <input type="hidden" id="etCasaDefault" value="">
@@ -1289,7 +1334,9 @@ const CASA_INFO = {
   '1xbet': { label:'1xbet', symbol:'$', moneda:'UYU', cssClass:'casa-1xbet' },
   'bet365': { label:'bet365', symbol:'US$', moneda:'USD', cssClass:'casa-bet365' },
   'supermatch': { label:'Supermatch', symbol:'$', moneda:'UYU', cssClass:'casa-supermatch' },
+  'stake': { label:'Stake', symbol:'US$', moneda:'USD', cssClass:'casa-stake' },
 };
+function isUsdCasa(c) { return ((CASA_INFO[c] || {}).moneda) === 'USD'; }
 function fmtCasa(amount, casa) {
   const info = CASA_INFO[casa] || CASA_INFO['1xbet'];
   const n = amount || 0;
@@ -1399,9 +1446,13 @@ window.onload = initApp;
 // HELPERS
 // ============================================================
 function calcProfit(b) {
-  if (b.result === 'win')  return (b.monto * b.cuota) - b.monto;
-  if (b.result === 'loss') return -b.monto;
-  return 0;
+  if (b.result === 'pending') return 0;
+  // Apuesta VIP: el costo del pick se resta de la ganancia (solo plata real = jugadas), gane, pierda o sea void.
+  const costo = (b.vip && b.played && b.costo > 0) ? b.costo : 0;
+  let p = 0;
+  if (b.result === 'win')  p = (b.monto * b.cuota) - b.monto;
+  else if (b.result === 'loss') p = -b.monto;
+  return p - costo;
 }
 function calcUnits(b) {
   if (!b.stake) return null;
@@ -1409,7 +1460,7 @@ function calcUnits(b) {
   if (b.result === 'loss') return -b.stake;
   return 0;
 }
-function fmt(n)  { return (n >= 0 ? '+' : '') + '$' + Math.abs(n).toFixed(2); }
+function fmt(n)  { return (n >= 0 ? '+' : '-') + '$' + Math.abs(n).toFixed(2); }
 function fmtU(n) { return (n >= 0 ? '+' : '') + n.toFixed(2) + 'u'; }
 function resLabel(r) { return r==='win'?'✅ Ganada':r==='loss'?'❌ Perdida':r==='void'?'↩️ Void':'⏳ Pendiente'; }
 
@@ -1460,7 +1511,7 @@ function setEditCasa(casa) {
   const lbl = document.getElementById('eMontoLabel');
   if (lbl) lbl.textContent = 'Monto (' + CASA_INFO[casa].symbol + ')';
   const montoInput = document.getElementById('eMonto');
-  if (montoInput) montoInput.classList.toggle('usd-amount', casa==='bet365');
+  if (montoInput) montoInput.classList.toggle('usd-amount', isUsdCasa(casa));
 }
 function toggleEditDescExpand() {
   const el = document.getElementById('eDesc');
@@ -1491,7 +1542,7 @@ function updateExchangeRate(val) {
   renderAll();
 }
 function toPesos(amount, casa) {
-  if (casa === 'bet365') { ensureExchangeRate(); return amount * data.exchangeRate; }
+  if (isUsdCasa(casa)) { ensureExchangeRate(); return amount * data.exchangeRate; }
   return amount;
 }
 function calcStats(bets, filter = 'all', raw = false) {
@@ -1593,6 +1644,7 @@ const DEPORTE_SUB = {
     {emoji:'🇪🇸', label:'España'},
     {emoji:'🇩🇪', label:'Alemania'},
     {emoji:'🇩🇪', label:'Alemania 2ª/3ª'},
+    {emoji:'🇦🇹', label:'Austria'},
     {emoji:'🇵🇹', label:'Portugal'},
     {emoji:'🇫🇷', label:'Francia'},
     {emoji:'🇸🇪', label:'Suecia'},
@@ -1631,7 +1683,9 @@ function openTipsterPicker(targetId) {
   const list = document.getElementById('tipsterPickerList'); if (!list) return;
   const sel = document.getElementById(targetId);
   const cur = sel ? sel.value : '';
-  const activos = data.tipsters.filter(t => !t.archivado && !t.desactivado);
+  const activosRaw = data.tipsters.filter(t => !t.archivado && !t.desactivado);
+  // Favoritos ⭐ primero (mantiene el orden original dentro de cada grupo)
+  const activos = [...activosRaw.filter(t => t.favorito), ...activosRaw.filter(t => !t.favorito)];
   if (!activos.length) {
     list.innerHTML = '<div class="picker-row" style="color:var(--muted);">Sin tipsters disponibles.</div>';
   } else {
@@ -1640,7 +1694,7 @@ function openTipsterPicker(targetId) {
       const col = COLORS[i % COLORS.length];
       const isSel = String(t.id) === String(cur);
       return `<div class="picker-row" onclick="selectTipsterFromPicker('${targetId}',${t.id})">
-        <div class="picker-row-left"><span class="picker-dot" style="background:${col}"></span><span class="picker-name">${t.name}</span></div>
+        <div class="picker-row-left"><span class="picker-dot" style="background:${col}"></span><span class="picker-name">${t.favorito ? '⭐ ' : ''}${t.name}</span></div>
         <span class="picker-radio${isSel?' sel':''}"></span>
       </div>`;
     }).join('');
@@ -2026,6 +2080,32 @@ function deleteTipster(id) {
     save(); renderAll(); showToast('🗑 Tipster eliminado');
   });
 }
+// Borra todos los registros y deja los tipsters (nombre + configuración). Pide confirmación dos veces.
+function borrarRegistros() {
+  const nT = data.tipsters.length;
+  const nB = data.tipsters.reduce((s,t) => s + (t.bets ? t.bets.length : 0), 0);
+  showConfirm(`⚠️ <b>Borrar registros</b><br><br>Se van a borrar las <b>${nB}</b> apuestas, los retos, todo el balance (ingresos, retiros, transferencias y balances iniciales), las notas y los grupos.<br><br>Solo quedan los <b>${nT}</b> tipsters con su nombre.<br><br>¿Querés continuar?`, () => {
+    showConfirm(`🚨 <b>ÚLTIMA CONFIRMACIÓN</b><br><br>Esto <b>no se puede deshacer</b> y también se borra de la nube.<br><br>¿Borrar todo definitivamente?`, wipeRegistros);
+  });
+}
+function wipeRegistros() {
+  try { localStorage.setItem('tipsterbook_backup_prewipe', JSON.stringify(data)); } catch(e) { console.warn('No se pudo guardar la copia previa', e); }
+  data.tipsters.forEach(t => {
+    t.bets = [];
+    t.bankPico = (t.bankReferencia != null) ? t.bankReferencia : (t.bankroll != null ? t.bankroll : null);
+    delete t.bankPctSnapshot; delete t.bankPctSnapshotDate;
+  });
+  data.retos = [];
+  data.balanceMovs = [];
+  data.balanceAdj = {};
+  data.notas = [];
+  data.grupos = [];
+  retoModeOn = false; activeRetoId = null; pendingRetoMode = null;
+  ensureBalanceData();
+  data.tipsters.forEach(t => { refreshBankPico(t); maybeRefreshBankPctSnapshot(t); });
+  save(); renderAll(); refreshExtraTabsIfActive();
+  showToast('🗑 Registros borrados. Quedaron solo los tipsters');
+}
 function archiveTipster(id) {
   const t = data.tipsters.find(x=>x.id===id); if (!t) return;
   showConfirm('¿Archivar este tipster? No vas a poder registrarle apuestas nuevas ni va a aparecer en Gráficas hasta que lo desarchives. Sus apuestas y balance quedan guardados tal cual y SIGUEN sumando al Balance Global.', () => {
@@ -2166,12 +2246,12 @@ function renderTipsterBody(t, s, sk, ratio, roi, color) {
     <table class="bets-table"><thead><tr>
       <th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Stake</th><th>Monto</th><th>Cuota</th><th>Jugada</th><th></th>
     </tr></thead><tbody>
-    ${pending.map(b=>`<tr class="${b.played?'':'row-skipped'}">
+    ${pending.map(b=>`<tr class="${b.played?'':'row-skipped'}${b.vip?' row-vip':''}">
       <td>${b.fecha||'—'}</td>
       ${descCell(b, 'tp')}
       <td><div class="types-tags">${(b.types||[]).map(tp=>`<span class="type-tag">${tp}</span>`).join('')}</div></td>
       <td style="font-family:'DM Mono',monospace;">${b.stake?b.stake+'u':'—'}</td>
-      <td class="${(b.casa==='bet365')?'usd-amount':''}">${CASA_INFO[b.casa||'1xbet'].symbol}${(b.monto||0).toFixed(0)}</td>
+      <td class="${(isUsdCasa(b.casa))?'usd-amount':''}">${CASA_INFO[b.casa||'1xbet'].symbol}${(b.monto||0).toFixed(0)}</td>
       <td>${(b.cuota||0).toFixed(2)}</td>
       <td><span class="badge ${b.played?'badge-played':'badge-skipped'}">${b.played?'✅':'👁'}</span></td>
       <td style="display:flex;gap:3px;">
@@ -2241,17 +2321,17 @@ function renderBetsTable(t, sortKey) {
   </tr></thead><tbody>
   ${bets.map(b=>{
     const p=calcProfit(b), u=calcUnits(b);
-    return `<tr class="${b.played?'':'row-skipped'}">
+    return `<tr class="${b.played?'':'row-skipped'}${b.vip?' row-vip':''}">
       <td>${b.fecha||'—'}</td>
       ${descCell(b, 'tb')}
       <td><div class="types-tags">${(b.types||[]).map(tp=>`<span class="type-tag">${tp}</span>`).join('')}</div></td>
       <td style="font-family:'DM Mono',monospace;">${b.stake?b.stake+'u':'—'}</td>
-      <td class="${(b.casa==='bet365')?'usd-amount':''}">${CASA_INFO[b.casa||'1xbet'].symbol}${(b.monto||0).toFixed(0)}</td>
+      <td class="${(isUsdCasa(b.casa))?'usd-amount':''}">${CASA_INFO[b.casa||'1xbet'].symbol}${(b.monto||0).toFixed(0)}</td>
       <td>${(b.cuota||0).toFixed(2)}</td>
       <td>${b.eventos||1}</td>
       <td><span class="badge ${b.played?'badge-played':'badge-skipped'}">${b.played?'✅':'👁'}</span></td>
       <td><span class="badge badge-${b.result}">${resLabel(b.result)}</span></td>
-      <td class="${(p>=0?'green':'red')+((b.casa==='bet365')?' usd-amount':'')}" style="font-family:'DM Mono',monospace;">${b.result!=='pending'?fmtCasa(p,b.casa||'1xbet'):'—'}</td>
+      <td class="${(p>=0?'green':'red')+((isUsdCasa(b.casa))?' usd-amount':'')}" style="font-family:'DM Mono',monospace;">${b.result!=='pending'?fmtCasa(p,b.casa||'1xbet'):'—'}</td>
       <td class="${u!==null?(u>=0?'cyan':'red'):''}" style="font-family:'DM Mono',monospace;">${u!==null&&b.result!=='pending'?fmtU(u):'—'}</td>
       <td style="display:flex;gap:3px;">
         <button class="btn-edit" onclick="openEditModal(${t.id},${b.id})">✏️</button>
@@ -2408,7 +2488,7 @@ function toggleETForceCuotaSugerida() {
 }
 function setETCasaDefault(casa) {
   document.getElementById('etCasaDefault').value = casa || '';
-  ['auto','1xbet','bet365','supermatch'].forEach(c => {
+  ['auto','1xbet','bet365','supermatch','stake'].forEach(c => {
     const el = document.getElementById('etCasa-'+c);
     if (!el) return;
     if ((casa===null && c==='auto') || casa===c) el.style.opacity = '1';
@@ -2590,7 +2670,7 @@ function setCurCasa(casa) {
   const lbl = document.getElementById('bMontoLabel');
   if (lbl) lbl.textContent = 'Dinero (' + CASA_INFO[casa].symbol + ')';
   const montoInput = document.getElementById('bMonto');
-  if (montoInput) montoInput.classList.toggle('usd-amount', casa==='bet365');
+  if (montoInput) montoInput.classList.toggle('usd-amount', isUsdCasa(casa));
   updatePreview();
   updateGlobalExpoPanel();
 }
@@ -2686,7 +2766,7 @@ function resolveMontoFromStake(t, stake, jugada=null, casa=null) {
   if (mode === 'off') return null;
   if (mode === 'default') {
     ensureGlobalStakeDefault();
-    const gd = data.globalStakeDefault[casa === 'bet365' ? 'bet365' : '1xbet']; // Supermatch (UYU) comparte el default de 1xbet
+    const gd = data.globalStakeDefault[isUsdCasa(casa) ? 'bet365' : '1xbet']; // Supermatch (UYU) comparte el default de 1xbet
     return gd.stake > 0 ? stake * (gd.monto / gd.stake) : null;
   }
   if (mode === 'bankpct') {
@@ -2717,7 +2797,7 @@ function resolveStakeFromMonto(t, monto, jugada=null, casa=null) {
   if (mode === 'off') return null;
   if (mode === 'default') {
     ensureGlobalStakeDefault();
-    const gd = data.globalStakeDefault[casa === 'bet365' ? 'bet365' : '1xbet']; // Supermatch (UYU) comparte el default de 1xbet
+    const gd = data.globalStakeDefault[isUsdCasa(casa) ? 'bet365' : '1xbet']; // Supermatch (UYU) comparte el default de 1xbet
     return gd.monto > 0 ? monto / (gd.monto / gd.stake) : null;
   }
   if (mode === 'bankpct') {
@@ -2785,7 +2865,7 @@ function updatePreview() {
   const box = document.getElementById('bPreview');
   const casa = document.getElementById('bCasa')?.value || '1xbet';
   const sym = CASA_INFO[casa].symbol;
-  const usdCls = casa==='bet365' ? ' usd-amount' : '';
+  const usdCls = isUsdCasa(casa) ? ' usd-amount' : '';
   if (m > 0 && c > 0) {
     box.style.display = 'block';
     const setC = (id,txt) => { const el=document.getElementById(id); el.textContent=txt; el.className = (el.className.replace(/\s*usd-amount/g,''))+usdCls; };
@@ -2811,10 +2891,7 @@ function getGlobalEnJuego(casa) {
 function getGlobalBalanceActual(casa) {
   ensureBalanceData();
   const inicial = data.balanceAdj[casa].inicial || 0;
-  const movsCasa = data.balanceMovs.filter(m => m.casa === casa);
-  const totalIng = movsCasa.filter(m => m.tipo==='ingreso').reduce((s,m) => s+m.monto, 0);
-  const totalRet = movsCasa.filter(m => m.tipo==='retiro').reduce((s,m) => s+m.monto, 0);
-  const totalAjuste = movsCasa.filter(m => m.tipo==='ajuste').reduce((s,m) => s+m.monto, 0);
+  const movNet = movSums(movsForCasa(casa)).net;
   // El balance SÍ incluye Soñadoras/Retos (a propósito, ver statsBets), por eso usamos t.bets directo.
   // Los tipsters desactivados NO suman al balance (a diferencia de los archivados, que sí siguen sumando).
   // 1xbet y bet365 son cuentas totalmente separadas: sin conversión, cada una en su propia moneda.
@@ -2823,7 +2900,7 @@ function getGlobalBalanceActual(casa) {
     const betsCasa = t.bets.filter(b => (b.casa||'1xbet') === casa);
     profitTotal += calcStats(betsCasa, 'played', true).profit;
   });
-  return inicial + totalIng - totalRet + totalAjuste + profitTotal;
+  return inicial + movNet + profitTotal;
 }
 function updateGlobalExpoPanel() {
   const panel = document.getElementById('globalExpoPanel'); if (!panel) return;
@@ -2834,7 +2911,7 @@ function updateGlobalExpoPanel() {
   const balance = getGlobalBalanceActual(casa);
   const disponible = balance - enJuego - estaApuesta;
   const pct = balance > 0 ? ((enJuego + estaApuesta) / balance * 100) : 0;
-  const usdCls = casa==='bet365' ? ' usd-amount' : '';
+  const usdCls = isUsdCasa(casa) ? ' usd-amount' : '';
   const se = (id,txt,cls) => { const e=document.getElementById(id); if(e){ e.textContent=txt; if(cls) e.className = (id==='ge-disponible'?'pbox-val-lg ':'pbox-val ')+cls+usdCls; } };
   const title = document.getElementById('globalExpoTitle'); if (title) title.textContent = '🌐 Exposición '+CASA_INFO[casa].label+' (todos los tipsters)';
   se('ge-enjuego', sym+enJuego.toFixed(2), enJuego>0?'gold':'');
@@ -3487,6 +3564,22 @@ function updateSonadoraBadgeUI() {
   b.className = 'auto-badge' + (curSonadora ? ' on' : '');
   b.textContent = curSonadora ? '🌙 Soñadora: ON' : '🌙 Soñadora: OFF';
 }
+let curVip = false, editVip = false;
+function toggleVip() { curVip = !curVip; updateVipUI(); }
+function updateVipUI() {
+  const b = document.getElementById('vipBadge'); if (!b) return;
+  b.className = 'auto-badge' + (curVip ? ' on' : '');
+  b.textContent = curVip ? '👑 Apuesta VIP: ON' : '👑 Apuesta VIP: OFF';
+  const w = document.getElementById('vipCostoWrap'); if (w) w.style.display = curVip ? 'block' : 'none';
+  if (!curVip) { const c = document.getElementById('bCosto'); if (c) c.value = ''; }
+}
+function toggleEditVip() { editVip = !editVip; updateEditVipUI(); }
+function updateEditVipUI() {
+  const b = document.getElementById('eVipBadge'); if (!b) return;
+  b.className = 'auto-badge' + (editVip ? ' on' : '');
+  b.textContent = editVip ? '👑 Apuesta VIP: ON' : '👑 Apuesta VIP: OFF';
+  const w = document.getElementById('eVipCostoWrap'); if (w) w.style.display = editVip ? 'block' : 'none';
+}
 function toggleEditSonadora() {
   editSonadora = !editSonadora;
   updateEditSonadoraBadgeUI();
@@ -3521,6 +3614,11 @@ function saveBet() {
   const cuota = parseFloat(document.getElementById('bCuota').value);
   if (!cuota||cuota<=1) return showAlert('La cuota debe ser mayor a 1');
   if (curJugada===null) return showAlert('Indicá si la jugaste');
+  let costoVip = null;
+  if (curVip) {
+    costoVip = parseFloat(document.getElementById('bCosto').value);
+    if (isNaN(costoVip) || costoVip < 0) return showAlert('👑 Apuesta VIP: ingresá el costo (puede ser 0 si fue gratis)');
+  }
   if (isBankDepleted(t, curJugada)) {
     return showAlert(curJugada
       ? '🚫 Este tipster se quedó sin bank en JUGADAS. Agregale más bankroll en ⚙️ Configurar para poder seguir registrando apuestas jugadas.'
@@ -3542,6 +3640,8 @@ function saveBet() {
     result: curResult,
     exception: betException,
     esSonadora: curSonadora,
+    vip: curVip,
+    costo: curVip ? costoVip : null,
     retoId: (retoModeOn && activeRetoId) ? activeRetoId : null
   };
   t.bets.push(newBet);
@@ -3564,6 +3664,7 @@ function saveBet() {
   document.getElementById('bDesc').value='';
   document.getElementById('bEventos').value='1';
   curResult='pending'; betException=false; betCuotaException=false; curSonadora=false;
+  curVip=false; updateVipUI();
   updateSonadoraBadgeUI();
   ['win','loss','void','pending'].forEach(x=>document.getElementById('rt-'+x).className='rt-btn');
   // curJugada NO se resetea: si veías registrando "Jugada" (o "No Jugada") seguido para el mismo
@@ -3670,6 +3771,7 @@ function clearForm() {
   document.getElementById('bPreview').style.display = 'none';
   document.querySelectorAll('#betTypeChips .chip').forEach(c=>c.classList.remove('selected'));
   curResult='pending'; curJugada=null; betException=false; curSonadora=false;
+  curVip=false; updateVipUI();
   updateSonadoraBadgeUI();
   ['win','loss','void','pending'].forEach(x=>document.getElementById('rt-'+x).className='rt-btn');
   document.getElementById('jt-played').className='jt-btn';
@@ -3735,6 +3837,7 @@ function openEditModal(tid, bid) {
   editJugada=b.played; setEditJugada(b.played);
   editResult=b.result; setEditResult(b.result);
   editSonadora = !!b.esSonadora; updateEditSonadoraBadgeUI();
+  editVip = !!b.vip; document.getElementById('eCosto').value = b.vip && b.costo != null ? b.costo : ''; updateEditVipUI();
   document.getElementById('editModal').style.display='flex';
 }
 function closeEditModal() { document.getElementById('editModal').style.display='none'; }
@@ -3797,6 +3900,11 @@ function saveEditBet() {
   b.types=getChips('editBetTypeChips');
   b.played=editJugada; b.result=editResult;
   b.esSonadora=editSonadora;
+  if (editVip) {
+    const c = parseFloat(document.getElementById('eCosto').value);
+    if (isNaN(c) || c < 0) return showAlert('👑 Apuesta VIP: ingresá el costo (puede ser 0)');
+    b.vip = true; b.costo = c;
+  } else { b.vip = false; b.costo = null; }
   refreshBankPico(t);
   save(); renderAll(); closeEditModal();
   refreshExtraTabsIfActive();
@@ -3898,6 +4006,23 @@ function updateGlobalStats() {
 // BALANCE TAB
 // ============================================================
 let movTipoSel = 'ingreso';
+// Movimientos "virtuales" de una casa: una transferencia (un solo registro) se ve como salida en el origen y entrada en el destino.
+function movsForCasa(casa) {
+  const out = [];
+  (data.balanceMovs || []).forEach(m => {
+    if (m.tipo === 'transfer') {
+      if (m.casa === casa) out.push({ id:m.id, tipo:'transf_out', monto:m.monto, fecha:m.fecha, nota:m.nota, casa, otra:m.casaDestino, transfer:true });
+      if (m.casaDestino === casa) out.push({ id:m.id, tipo:'transf_in', monto:(m.montoDestino != null ? m.montoDestino : m.monto), fecha:m.fecha, nota:m.nota, casa, otra:m.casa, transfer:true });
+    } else if (m.casa === casa) out.push(m);
+  });
+  return out;
+}
+function movDelta(m) { return (m.tipo === 'retiro' || m.tipo === 'transf_out') ? -m.monto : m.monto; }
+function movSums(movs) {
+  const sum = t => movs.filter(m => m.tipo === t).reduce((s,m) => s + m.monto, 0);
+  const ing = sum('ingreso'), ret = sum('retiro'), aj = sum('ajuste'), tin = sum('transf_in'), tout = sum('transf_out');
+  return { ing, ret, aj, tin, tout, net: ing - ret + aj + tin - tout };
+}
 function getBaselineTotal() {
   return data.tipsters.reduce((s,t) => s + (t.bankroll != null ? t.bankroll : 0), 0);
 }
@@ -3969,6 +4094,7 @@ function ensureBalanceData() {
   if (!data.balanceAdj['1xbet']) data.balanceAdj['1xbet'] = { inicial: 0 };
   if (!data.balanceAdj['bet365']) data.balanceAdj['bet365'] = { inicial: 0 };
   if (!data.balanceAdj['supermatch']) data.balanceAdj['supermatch'] = { inicial: 0 };
+  if (!data.balanceAdj['stake']) data.balanceAdj['stake'] = { inicial: 0 };
   data.balanceMovs.forEach(m => { if (!m.casa) m.casa = '1xbet'; });
   ensureExchangeRate();
 }
@@ -3988,11 +4114,12 @@ function computeBalanceSeries(view) {
     .forEach(b => { deltaByDate[b.fecha] = (deltaByDate[b.fecha]||0) + calcProfit(b); });
 
   if (wantPlayed) {
-    data.balanceMovs.filter(m => m.casa === balCasa).forEach(m => {
-      const delta = m.tipo==='ingreso' ? m.monto : m.tipo==='retiro' ? -m.monto : m.monto; // ajuste: monto ya viene con su signo
-      deltaByDate[m.fecha] = (deltaByDate[m.fecha]||0) + delta;
+    movsForCasa(balCasa).forEach(m => {
+      deltaByDate[m.fecha] = (deltaByDate[m.fecha]||0) + movDelta(m); // ajuste: monto ya viene con su signo
       if (!movsByDate[m.fecha]) movsByDate[m.fecha] = [];
-      movsByDate[m.fecha].push({ kind: m.tipo, monto: m.monto });
+      // Las transferencias se pintan como depósito (entrada) o retiro (salida) en la línea, con su propio texto en el tooltip.
+      const kind = m.tipo === 'transf_in' ? 'ingreso' : m.tipo === 'transf_out' ? 'retiro' : m.tipo;
+      movsByDate[m.fecha].push({ kind, monto: m.monto, transfer: !!m.transfer, otra: m.otra });
     });
   }
 
@@ -4053,12 +4180,33 @@ function updateBalanceInicial(val) {
 }
 function setMovTipo(t) {
   movTipoSel = t;
-  const ib = document.getElementById('movTipo-ingreso'), rb = document.getElementById('movTipo-retiro'), ab = document.getElementById('movTipo-ajuste');
+  const ib = document.getElementById('movTipo-ingreso'), rb = document.getElementById('movTipo-retiro'), ab = document.getElementById('movTipo-ajuste'), tb = document.getElementById('movTipo-transfer');
+  if (tb) tb.className = 'jt-btn' + (t==='transfer' ? ' ajuste-sel' : '');
   if (ib) ib.className = 'jt-btn' + (t==='ingreso' ? ' played' : '');
   if (rb) rb.className = 'jt-btn' + (t==='retiro' ? ' retiro-sel' : '');
   if (ab) ab.className = 'jt-btn' + (t==='ajuste' ? ' ajuste-sel' : '');
   const hint = document.getElementById('movAjusteHint'); if (hint) hint.style.display = t==='ajuste' ? 'block' : 'none';
   const montoInput = document.getElementById('movMonto'); if (montoInput) montoInput.placeholder = t==='ajuste' ? '+/- 0' : '0';
+  refreshTransferUI(true);
+}
+function refreshTransferUI(resetManual) {
+  const on = movTipoSel === 'transfer';
+  const show = (id, v) => { const e = document.getElementById(id); if (e) e.style.display = v ? '' : 'none'; };
+  show('movDestinoWrap', on); show('movMontoDestinoWrap', on);
+  const hint = document.getElementById('movTransferHint'); if (hint) hint.style.display = on ? 'block' : 'none';
+  const lbl = document.getElementById('movMontoLbl'); if (lbl) lbl.textContent = on ? 'Monto que sale (' + CASA_INFO[balCasa].symbol + ' ' + CASA_INFO[balCasa].label + ')' : 'Monto';
+  if (!on) return;
+  const sel = document.getElementById('movDestino'); if (!sel) return;
+  const prev = sel.value;
+  const opts = Object.keys(CASA_INFO).filter(c => c !== balCasa);
+  sel.innerHTML = opts.map(c => `<option value="${c}">${CASA_INFO[c].label} (${CASA_INFO[c].moneda})</option>`).join('');
+  sel.value = opts.includes(prev) ? prev : opts[0];
+  const dest = sel.value;
+  const dl = document.getElementById('movMontoDestinoLbl'); if (dl) dl.textContent = 'Monto que llega (' + CASA_INFO[dest].symbol + ' ' + CASA_INFO[dest].label + ')';
+  const md = document.getElementById('movMontoDestino'); if (!md) return;
+  if (resetManual) delete md.dataset.manual;
+  const m = parseFloat(document.getElementById('movMonto').value);
+  if (!md.dataset.manual) md.value = (m > 0) ? convertMoneda(m, CASA_INFO[balCasa].moneda, CASA_INFO[dest].moneda).toFixed(2) : '';
 }
 function addBalanceMov() {
   ensureBalanceData();
@@ -4067,8 +4215,20 @@ function addBalanceMov() {
   if (!rawMonto || (movTipoSel !== 'ajuste' && rawMonto <= 0)) { showToast('❌ Ingresá un monto válido', false); return; }
   // Ingreso/Retiro siempre se guardan como valor positivo (el signo lo pone el tipo); Ajuste guarda el signo tal cual lo escribiste.
   const monto = movTipoSel === 'ajuste' ? rawMonto : Math.abs(rawMonto);
-  const fecha = document.getElementById('movFecha').value || new Date().toISOString().split('T')[0];
+  const fecha = document.getElementById('movFecha').value || localDateStr();
   const nota = document.getElementById('movNota').value.trim();
+  if (movTipoSel === 'transfer') {
+    const destino = document.getElementById('movDestino').value;
+    if (!destino || destino === balCasa || !CASA_INFO[destino]) { showToast('❌ Elegí la casa de destino', false); return; }
+    const montoDestino = parseFloat(document.getElementById('movMontoDestino').value);
+    if (!montoDestino || montoDestino <= 0) { showToast('❌ Indicá el monto que llega a la casa destino', false); return; }
+    data.balanceMovs.push({ id: Date.now(), tipo:'transfer', monto, montoDestino, fecha, nota, casa: balCasa, casaDestino: destino });
+    montoEl.value = ''; document.getElementById('movNota').value = '';
+    const mdEl = document.getElementById('movMontoDestino'); mdEl.value = ''; delete mdEl.dataset.manual;
+    save(); renderBalanceTab();
+    showToast('✅ Transferencia a ' + CASA_INFO[destino].label + ' registrada');
+    return;
+  }
   data.balanceMovs.push({ id: Date.now(), tipo: movTipoSel, monto, fecha, nota, casa: balCasa });
   montoEl.value = '';
   document.getElementById('movNota').value = '';
@@ -4085,21 +4245,23 @@ function deleteBalanceMov(id) {
 function renderBalanceMovsHistory() {
   const el = document.getElementById('balanceMovsHistory'); if (!el) return;
   ensureBalanceData();
-  const movs = data.balanceMovs.filter(m => m.casa === balCasa).sort((a,b) => (b.fecha||'').localeCompare(a.fecha||'') || (b.id-a.id));
-  if (!movs.length) { el.innerHTML = `<div class="no-bets">Todavía no registraste ingresos, retiros ni ajustes en ${CASA_INFO[balCasa].label}.</div>`; return; }
-  const labelOf = m => m.tipo==='ingreso' ? '💵 Ingreso' : m.tipo==='retiro' ? '🏧 Retiro' : '🔧 Ajuste';
-  const badgeOf = m => m.tipo==='ingreso' ? 'badge-win' : m.tipo==='retiro' ? 'badge-loss' : 'badge-void';
-  const colorOf = m => m.tipo==='ajuste' ? (m.monto>=0?'green':'red') : (m.tipo==='ingreso'?'green':'red');
-  const signOf = m => m.tipo==='ajuste' ? (m.monto>=0?'+':'') : (m.tipo==='ingreso'?'+':'-');
+  const movs = movsForCasa(balCasa).sort((a,b) => (b.fecha||'').localeCompare(a.fecha||'') || (b.id-a.id));
+  if (!movs.length) { el.innerHTML = `<div class="no-bets">Todavía no registraste ingresos, retiros, transferencias ni ajustes en ${CASA_INFO[balCasa].label}.</div>`; return; }
+  const casaLbl = c => (CASA_INFO[c] ? CASA_INFO[c].label : '?');
+  const labelOf = m => m.tipo==='ingreso' ? '💵 Ingreso' : m.tipo==='retiro' ? '🏧 Retiro' : m.tipo==='transf_in' ? '🔄 Recibida' : m.tipo==='transf_out' ? '🔄 Enviada' : '🔧 Ajuste';
+  const badgeOf = m => (m.tipo==='ingreso'||m.tipo==='transf_in') ? 'badge-win' : (m.tipo==='retiro'||m.tipo==='transf_out') ? 'badge-loss' : 'badge-void';
+  const colorOf = m => m.tipo==='ajuste' ? (m.monto>=0?'green':'red') : ((m.tipo==='ingreso'||m.tipo==='transf_in')?'green':'red');
+  const signOf = m => m.tipo==='ajuste' ? (m.monto>=0?'+':'') : ((m.tipo==='ingreso'||m.tipo==='transf_in')?'+':'-');
+  const notaOf = m => m.transfer ? ((m.tipo==='transf_in' ? 'desde ' : 'hacia ') + casaLbl(m.otra) + (m.nota ? ' · ' + m.nota : '')) : (m.nota||'—');
   el.innerHTML = `<div style="overflow-x:auto;"><table class="bets-table"><thead><tr>
     <th>Fecha</th><th>Tipo</th><th>Monto</th><th>Nota</th><th></th>
   </tr></thead><tbody>${movs.map(m => `
     <tr>
       <td>${m.fecha||'—'}</td>
       <td><span class="badge ${badgeOf(m)}">${labelOf(m)}</span></td>
-      <td class="${colorOf(m)}${balCasa==='bet365'?' usd-amount':''}" style="font-family:'DM Mono',monospace;">${signOf(m)}${CASA_INFO[balCasa].symbol}${Math.abs(m.monto).toFixed(2)}</td>
-      <td>${m.nota||'—'}</td>
-      <td><button class="btn-del" onclick="deleteBalanceMov(${m.id})">🗑</button></td>
+      <td class="${colorOf(m)}${isUsdCasa(balCasa)?' usd-amount':''}" style="font-family:'DM Mono',monospace;">${signOf(m)}${CASA_INFO[balCasa].symbol}${Math.abs(m.monto).toFixed(2)}</td>
+      <td>${notaOf(m)}</td>
+      <td><button class="btn-del" title="${m.transfer ? 'Borra la transferencia completa (ambas casas)' : 'Borrar'}" onclick="deleteBalanceMov(${m.id})">🗑</button></td>
     </tr>`).join('')}</tbody></table></div>`;
 }
 let balancePluginRegistered = false;
@@ -4245,6 +4407,7 @@ function renderBalanceChart() {
             const arr = markers[ctx.dataIndex];
             if (!arr || !arr.length) return null;
             return arr.map(m => {
+              if (m.transfer) return (m.kind==='ingreso' ? 'Transferencia recibida de ' : 'Transferencia enviada a ') + (CASA_INFO[m.otra] ? CASA_INFO[m.otra].label : '?') + ' ' + (m.kind==='ingreso' ? '+' : '-') + sym + m.monto.toFixed(2);
               if (m.kind==='ingreso') return 'Depósito +' + sym + m.monto.toFixed(2);
               if (m.kind==='retiro') return 'Retiro -' + sym + m.monto.toFixed(2);
               return 'Ajuste ' + (m.monto>=0?'+':'') + sym + m.monto.toFixed(2);
@@ -4273,7 +4436,7 @@ function renderBalanceRanking() {
     <tr>
       <td>${i+1}${i===0&&r.profit>0?' 🏆':''}${i===rows.length-1&&r.profit<0?' 📉':''}</td>
       <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${r.color};margin-right:6px;"></span>${r.name}</td>
-      <td class="${r.profit>=0?'green':'red'}${balCasa==='bet365'?' usd-amount':''}" style="font-family:'DM Mono',monospace;">${fmtCasa(r.profit,balCasa)}</td>
+      <td class="${r.profit>=0?'green':'red'}${isUsdCasa(balCasa)?' usd-amount':''}" style="font-family:'DM Mono',monospace;">${fmtCasa(r.profit,balCasa)}</td>
       <td class="${r.yield_>=0?'cyan':'red'}" style="font-family:'DM Mono',monospace;">${r.yield_.toFixed(1)}%</td>
       <td class="gold" style="font-family:'DM Mono',monospace;">${r.wr.toFixed(0)}%</td>
       <td>${r.bets}</td>
@@ -4284,7 +4447,7 @@ function renderBalanceTab() {
   const view = balView;
   const isJug = view === 'jugadas';
   const sym = CASA_INFO[balCasa].symbol;
-  const isUsd = balCasa === 'bet365';
+  const isUsd = isUsdCasa(balCasa);
 
   // sync botones de casa
   Object.keys(CASA_INFO).forEach(c => {
@@ -4314,15 +4477,13 @@ function renderBalanceTab() {
   const t5 = document.getElementById('bal-profit-lbl'); if (t5) t5.textContent = 'Profit Total '+suf;
   const desc = document.getElementById('bal-desc');
   if (desc) desc.textContent = isJug
-    ? `El balance de ${CASA_INFO[balCasa].label} es una cuenta totalmente aparte, en ${CASA_INFO[balCasa].moneda}. Parte de un balance inicial editable, suma los ingresos, resta los retiros, suma/resta los ajustes, y suma el profit acumulado de las apuestas jugadas EN ESTA CASA. Cada apuesta ganada lo sube, cada perdida lo baja.`
+    ? `El balance de ${CASA_INFO[balCasa].label} es una cuenta totalmente aparte, en ${CASA_INFO[balCasa].moneda}. Parte de un balance inicial editable, suma los ingresos, resta los retiros, suma/resta los ajustes y las transferencias entre casas, y suma el profit acumulado de las apuestas jugadas EN ESTA CASA. Cada apuesta ganada lo sube, cada perdida lo baja.`
     : 'Balance hipotético de las apuestas que registraste pero NO jugaste (solo seguimiento). No incluye ingresos, retiros ni ajustes, porque no es dinero real.';
 
   const inicial = data.balanceAdj[balCasa].inicial || 0;
-  const movsCasa = data.balanceMovs.filter(m => m.casa === balCasa);
-  const totalIng = movsCasa.filter(m => m.tipo==='ingreso').reduce((s,m) => s+m.monto, 0);
-  const totalRet = movsCasa.filter(m => m.tipo==='retiro').reduce((s,m) => s+m.monto, 0);
-  const totalAjuste = movsCasa.filter(m => m.tipo==='ajuste').reduce((s,m) => s+m.monto, 0);
-  const adj = isJug ? (totalIng - totalRet + totalAjuste) : 0;
+  const ms = movSums(movsForCasa(balCasa));
+  const totalIng = ms.ing, totalRet = ms.ret, totalAjuste = ms.aj;
+  const adj = isJug ? ms.net : 0; // incluye transferencias entre casas (no cuentan como ingreso ni retiro)
   const key = isJug ? 'played' : 'skipped';
   let profitTotal = 0;
   const perTipster = data.tipsters.filter(t => !t.desactivado).map(t => {
@@ -4353,6 +4514,7 @@ function renderBalanceTab() {
   renderBalanceChart();
   renderBalanceRanking();
   renderBalanceMovsHistory();
+  refreshTransferUI();
 }
 
 // ---- Balance total (todas las casas), en pesos UY o dólares ----
@@ -4368,15 +4530,13 @@ function convertMoneda(amount, from, to) {
 }
 function getCasaTotals(casa) {
   const inicial = (data.balanceAdj[casa] && data.balanceAdj[casa].inicial) || 0;
-  const movs = data.balanceMovs.filter(m => m.casa === casa);
-  const ing = movs.filter(m => m.tipo==='ingreso').reduce((s,m) => s+m.monto, 0);
-  const ret = movs.filter(m => m.tipo==='retiro').reduce((s,m) => s+m.monto, 0);
-  const aj  = movs.filter(m => m.tipo==='ajuste').reduce((s,m) => s+m.monto, 0);
+  const ms = movSums(movsForCasa(casa));
+  const ing = ms.ing, ret = ms.ret, aj = ms.aj, transf = ms.tin - ms.tout;
   let profit = 0;
   data.tipsters.filter(t => !t.desactivado).forEach(t => {
     profit += calcStats(t.bets.filter(b => (b.casa||'1xbet') === casa), 'played', true).profit;
   });
-  return { inicial, ing, ret, aj, profit, balance: inicial + ing - ret + aj + profit };
+  return { inicial, ing, ret, aj, transf, profit, balance: inicial + ing - ret + aj + transf + profit };
 }
 function renderBalanceTotal() {
   const mainEl = document.getElementById('balTot-main'); if (!mainEl) return;
@@ -4408,7 +4568,7 @@ function renderBalanceTotal() {
       <td class="${r.eq >= 0 ? 'green' : 'red'}" style="font-family:'DM Mono',monospace;">${fmtT(r.eq)}</td>
     </tr>`).join('')}</tbody></table>`;
   const rt = document.getElementById('balTot-rate');
-  if (rt) rt.innerHTML = `Tipo de cambio usado: 1 US$ = $${data.exchangeRate} · <span style="color:var(--accent);cursor:pointer;text-decoration:underline;" onclick="switchTab('config')">cambiar en Configuración</span>. 1xbet y Supermatch están en pesos, bet365 en dólares. Incluye solo apuestas jugadas (plata real).`;
+  if (rt) rt.innerHTML = `Tipo de cambio usado: 1 US$ = $${data.exchangeRate} · <span style="color:var(--accent);cursor:pointer;text-decoration:underline;" onclick="switchTab('config')">cambiar en Configuración</span>. 1xbet y Supermatch están en pesos; bet365 y Stake en dólares. Incluye solo apuestas jugadas (plata real).`;
   renderVolumen();
   renderDailyCharts();
 }
@@ -4432,9 +4592,8 @@ function computeDailyTotals() {
       moved[b.fecha] = (moved[b.fecha]||0) + convertMoneda(b.monto||0, mon, target);
       if (b.result !== 'pending') delta[b.fecha] = (delta[b.fecha]||0) + convertMoneda(calcProfit(b), mon, target);
     }));
-    data.balanceMovs.filter(m => m.casa === c && m.fecha).forEach(m => {
-      const d = m.tipo === 'retiro' ? -m.monto : m.monto;
-      delta[m.fecha] = (delta[m.fecha]||0) + convertMoneda(d, mon, target);
+    movsForCasa(c).filter(m => m.fecha).forEach(m => {
+      delta[m.fecha] = (delta[m.fecha]||0) + convertMoneda(movDelta(m), mon, target);
     });
   });
   const keys = Object.keys(delta).concat(Object.keys(moved)).sort();
@@ -4591,17 +4750,17 @@ function renderApuestasList() {
     <th>Fecha</th><th>Tipster</th><th>Descripción</th><th>Tipo</th><th>Stake</th><th>Monto</th><th>Cuota</th><th>Jugada</th><th>Resultado</th><th>Profit $</th><th>Unidades</th><th>Acciones</th>
   </tr></thead><tbody>${bets.map(b => {
     const p = calcProfit(b), u = calcUnits(b);
-    return `<tr class="${b.played?'':'row-skipped'}">
+    return `<tr class="${b.played?'':'row-skipped'}${b.vip?' row-vip':''}">
       <td>${b.fecha||'—'}</td>
       <td>${b.tipsterName}</td>
       ${descCell(b, 'ap')}
       <td><div class="types-tags">${(b.types||[]).map(tp=>`<span class="type-tag">${tp}</span>`).join('')}</div></td>
       <td style="font-family:'DM Mono',monospace;">${b.stake?b.stake+'u':'—'}</td>
-      <td class="${(b.casa==='bet365')?'usd-amount':''}">${CASA_INFO[b.casa||'1xbet'].symbol}${(b.monto||0).toFixed(0)}</td>
+      <td class="${(isUsdCasa(b.casa))?'usd-amount':''}">${CASA_INFO[b.casa||'1xbet'].symbol}${(b.monto||0).toFixed(0)}</td>
       <td>${(b.cuota||0).toFixed(2)}</td>
       <td><span class="badge ${b.played?'badge-played':'badge-skipped'}">${b.played?'✅':'👁'}</span></td>
       <td><span class="badge badge-${b.result}">${b.result==='pending'?'⏳ Jugándose':resLabel(b.result)}</span></td>
-      <td class="${(p>=0?'green':'red')+((b.casa==='bet365')?' usd-amount':'')}" style="font-family:'DM Mono',monospace;">${b.result!=='pending'?fmtCasa(p,b.casa||'1xbet'):'—'}</td>
+      <td class="${(p>=0?'green':'red')+((isUsdCasa(b.casa))?' usd-amount':'')}" style="font-family:'DM Mono',monospace;">${b.result!=='pending'?fmtCasa(p,b.casa||'1xbet'):'—'}</td>
       <td class="${u!==null?(u>=0?'cyan':'red'):''}" style="font-family:'DM Mono',monospace;">${u!==null&&b.result!=='pending'?fmtU(u):'—'}</td>
       <td><div style="display:flex;gap:4px;"><button class="btn-edit" onclick="openEditModal(${b.tipsterId},${b.id})">✏️</button><button class="btn-del" onclick="deleteBet(${b.tipsterId},${b.id})">🗑</button></div></td>
     </tr>`;
@@ -4765,7 +4924,7 @@ function renderUnidades() {
   if(!bets.length){tEl.innerHTML='<div class="no-bets">Sin apuestas con stake.</div>';return;}
   let r=0; const rows=bets.map(b=>{r+=calcUnits(b);return{b,cum:parseFloat(r.toFixed(3))};});
   tEl.innerHTML=`<table class="bets-table"><thead><tr><th>Fecha</th><th>Tipster</th><th>Descripción</th><th>Stake</th><th>Cuota</th><th>Jugada</th><th>Resultado</th><th>U. ganadas/perdidas</th><th>U. Acumuladas</th></tr></thead><tbody>
-  ${rows.slice().reverse().map(({b,cum})=>{const u=calcUnits(b);return`<tr class="${b.played?'':'row-skipped'}"><td>${b.fecha||'—'}</td><td>${b.tipsterName||'—'}</td><td>${b.desc||'—'}</td><td style="font-family:'DM Mono',monospace;">${b.stake}u</td><td>${b.cuota.toFixed(2)}</td><td><span class="badge ${b.played?'badge-played':'badge-skipped'}">${b.played?'✅':'👁'}</span></td><td><span class="badge badge-${b.result}">${resLabel(b.result)}</span></td><td class="${u>=0?'green':'red'}" style="font-family:'DM Mono',monospace;">${u>=0?'+':''}${u.toFixed(2)}u</td><td class="${cum>=0?'cyan':'red'}" style="font-family:'DM Mono',monospace;font-weight:600;">${cum>=0?'+':''}${cum.toFixed(2)}u</td></tr>`;}).join('')}
+  ${rows.slice().reverse().map(({b,cum})=>{const u=calcUnits(b);return`<tr class="${b.played?'':'row-skipped'}${b.vip?' row-vip':''}"><td>${b.fecha||'—'}</td><td>${b.tipsterName||'—'}</td><td>${b.desc||'—'}</td><td style="font-family:'DM Mono',monospace;">${b.stake}u</td><td>${b.cuota.toFixed(2)}</td><td><span class="badge ${b.played?'badge-played':'badge-skipped'}">${b.played?'✅':'👁'}</span></td><td><span class="badge badge-${b.result}">${resLabel(b.result)}</span></td><td class="${u>=0?'green':'red'}" style="font-family:'DM Mono',monospace;">${u>=0?'+':''}${u.toFixed(2)}u</td><td class="${cum>=0?'cyan':'red'}" style="font-family:'DM Mono',monospace;font-weight:600;">${cum>=0?'+':''}${cum.toFixed(2)}u</td></tr>`;}).join('')}
   </tbody></table>`;
 }
 
@@ -4884,6 +5043,50 @@ function getFilteredBets(){
   if(chartGrupoFilter) bets=bets.filter(b=>b.grupo===chartGrupoFilter);
   return filterByPeriodEx(bets,chartPeriod);
 }
+function renderStakeAnalysis(bets) {
+  const el = document.getElementById('stakeAnalysisTable'); if (!el) return;
+  destroyChart('cStakeProfit');
+  const groups = {};
+  bets.forEach(b => {
+    const key = b.stake ? String(b.stake) : 'sin';
+    const g = groups[key] || (groups[key] = { key, stake: b.stake || null, w:0, l:0, v:0, pend:0, cuotas:[], profit:0, invested:0 });
+    if (b.result === 'pending') { g.pend++; return; }
+    if (b.result === 'win') g.w++; else if (b.result === 'loss') g.l++; else g.v++;
+    if (b.cuota) g.cuotas.push(b.cuota);
+    g.profit += toPesos(calcProfit(b), b.casa);
+    g.invested += toPesos(b.monto || 0, b.casa);
+  });
+  const rows = Object.values(groups).sort((a,b) => (b.stake||-1) - (a.stake||-1));
+  if (!rows.length) { el.innerHTML = '<div class="no-bets">Sin apuestas para analizar con estos filtros.</div>'; return; }
+  const label = g => g.stake ? 'Stake ' + g.stake : 'Sin stake';
+  const cuotaMedia = g => g.cuotas.length ? (g.cuotas.reduce((s,c)=>s+c,0)/g.cuotas.length).toFixed(2) : '—';
+  el.innerHTML = `<div style="overflow-x:auto;"><table class="bets-table"><thead><tr>
+    <th>Stake</th><th>G/P</th><th>Win%</th><th>Cuota media</th><th>Profit</th><th>Yield</th><th>Pend.</th>
+  </tr></thead><tbody>${rows.map(g => {
+    const dec = g.w + g.l;
+    const wr = dec ? (g.w / dec * 100).toFixed(0) + '%' : '—';
+    const y = g.invested > 0 ? g.profit / g.invested * 100 : 0;
+    return `<tr>
+      <td style="font-weight:700;">${label(g)}</td>
+      <td style="font-family:'DM Mono',monospace;">${g.w}/${g.l}${g.v ? ' <span style="color:var(--gold);font-size:.6rem;">+'+g.v+'V</span>' : ''}</td>
+      <td class="gold" style="font-family:'DM Mono',monospace;">${wr}</td>
+      <td style="font-family:'DM Mono',monospace;">${cuotaMedia(g)}</td>
+      <td class="${g.profit>=0?'green':'red'}" style="font-family:'DM Mono',monospace;">${fmt(g.profit)}</td>
+      <td class="${y>=0?'cyan':'red'}" style="font-family:'DM Mono',monospace;">${y.toFixed(1)}%</td>
+      <td>${g.pend || '—'}</td>
+    </tr>`;
+  }).join('')}</tbody></table></div>`;
+  const c = document.getElementById('chartStakeProfit')?.getContext('2d');
+  if (!c) return;
+  const vals = rows.map(g => parseFloat(g.profit.toFixed(2)));
+  charts.cStakeProfit = new Chart(c, { type:'bar', data:{ labels: rows.map(g => label(g) + ' (' + g.w + '/' + g.l + ')'),
+    datasets:[{ label:'Profit', data:vals, backgroundColor:vals.map(v=>v>=0?'rgba(34,197,94,.6)':'rgba(239,68,68,.6)'),
+      borderColor:vals.map(v=>v>=0?'#22c55e':'#ef4444'), borderWidth:1, borderRadius:3 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false},
+      tooltip:{ callbacks:{ label: ctx => 'Profit ' + fmt(ctx.parsed.y) } } },
+      scales:{ x:{ ticks:{color:'#6b7694',font:{size:9}}, grid:{display:false} },
+               y:{ ticks:{color:'#6b7694', callback:v=>v<0?'-$'+Math.abs(v):'$'+v}, grid:{color:'rgba(255,255,255,.04)'} } } } });
+}
 function renderCharts(){
   updateChartTipsterFilter();
   const bets=getFilteredBets();
@@ -4905,6 +5108,7 @@ function renderCharts(){
   se('cs-cuotawin', cuotaWinAvg!=null?cuotaWinAvg.toFixed(2):'—');
   se('cs-cuotaloss', cuotaLossAvg!=null?cuotaLossAvg.toFixed(2):'—');
 
+  renderStakeAnalysis(bets);
   destroyChart('cProfit');
   const sc=closed.filter(b=>b.fecha).sort((a,b)=>a.fecha.localeCompare(b.fecha));
   const dateMap={};
@@ -5169,6 +5373,10 @@ window.setBalCasa=setBalCasa;
 window.setBalTotMoneda=setBalTotMoneda;
 window.toggleFavTipster=toggleFavTipster;
 window.setDailyRange=setDailyRange;
+window.borrarRegistros=borrarRegistros;
+window.toggleVip=toggleVip;
+window.toggleEditVip=toggleEditVip;
+window.refreshTransferUI=refreshTransferUI;
 window.openQuickBet=openQuickBet;
 window.closeQuickBet=closeQuickBet;
 window.saveQuickBet=saveQuickBet;
